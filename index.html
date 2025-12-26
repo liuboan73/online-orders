@@ -1,0 +1,371 @@
+
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffb74d">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Онлайн поръчки</title>
+
+<style>
+body { font-family: Arial, sans-serif; margin:0; background:#f5f5f5; }
+header { background:#ffb74d; color:#fff; padding:1rem; text-align:center; }
+.container { max-width:1000px; margin:auto; padding:1rem; }
+
+.products {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(220px,1fr));
+  gap:1rem;
+  justify-items:center;
+}
+
+button {
+  background:#28a745;
+  color:#fff;
+  border:none;
+  padding:0.5rem;
+  border-radius:5px;
+  cursor:pointer;
+}
+button:hover { background:#218838; }
+
+#mainMenuButtons button {
+  width:253px;
+  height:112px;
+  font-size:1.1rem;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.cart {
+  margin-top:2rem;
+  background:#fff;
+  padding:1rem;
+  border-radius:8px;
+}
+.cart ul { list-style:none; padding:0; }
+.cart li { display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; }
+
+.qty-input {
+  width:60px;
+  height:20px;      
+  padding:0 4px;
+  margin:0;
+  text-align:center;
+}
+
+#customerName {
+  width:945px;
+  padding:0.6rem;
+  font-size:1rem;
+  margin-bottom:3mm;
+}
+
+.modal {
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.5);
+  align-items:center;
+  justify-content:center;
+}
+
+.modal-content {
+  background:#f5f5f5;
+  padding:1rem;
+  border-radius:8px;
+  overflow:auto;
+  width:90%;
+  max-width:1200px;
+  max-height:90vh;
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:5mm;
+}
+
+.modal-header {
+  grid-column:1 / -1;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+.product-card {
+  width:225px;
+  height:170px;
+  background:#fff;
+  border-radius:8px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.1);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  text-align:center;
+  padding-top:10px;
+}
+
+.product-card strong {
+  display:block;
+  margin-bottom:15px; /* разстояние между име и цена */
+}
+
+.product-card div.price {
+  margin-bottom:15px; /* разстояние между цена и ред с бутон+количество */
+  color:#8B0000;       /* по-тъмно червено */
+  font-weight:bold;     /* bold */
+}
+
+.back-btn {
+  background:#dc3545 !important;
+  color:#fff !important;
+  padding:0.4rem 0.8rem;
+  border-radius:5px;
+  border:none;
+  cursor:pointer;
+}
+
+.added-btn { background:#007bff !important; }
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center; 
+  gap: 6px;
+  margin-bottom:0px;
+}
+
+.row button {
+  height: 24px;
+  padding: 0 0.6rem;
+}
+
+.cart button.remove-btn {
+  background:#dc3545;
+  color:#fff;
+  border:none;
+  border-radius:3px;
+  padding:0.2rem 0.5rem;
+  margin-left:5px;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Основно меню</h1>
+</header>
+
+<div class="container">
+
+  <div class="products" id="mainMenuButtons">
+    <button onclick="openModal('pizzas')">1. Пици</button>
+    <button onclick="openModal('lunch')">2. Обедно меню</button>
+    <button onclick="openModal('drinks')">3. Безалкохолни</button>
+  </div>
+
+  <div class="cart">
+    <h2>Количка</h2>
+    <ul id="cartItems"><li>Количката е празна</li></ul>
+    <p><strong>Общо: <span id="total">0,00</span> €</strong></p>
+
+    <h3>Запис</h3>
+    <input type="text" id="customerName" placeholder="Име">
+    <button onclick="saveOrder()" style="background:#007bff;width:100%;">Запиши</button>
+  </div>
+
+</div>
+
+<div class="modal" id="pizzas">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Пици</h2>
+      <button class="back-btn" onclick="closeModal()">Назад</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="lunch">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Обедно меню</h2>
+      <button class="back-btn" onclick="closeModal()">Назад</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="drinks">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Безалкохолни</h2>
+      <button class="back-btn" onclick="closeModal()">Назад</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let cart={}, total=0;
+
+function formatPrice(p){
+  return parseFloat(p).toFixed(2).replace('.', ',');
+}
+
+const products = {
+  pizzas: Array.from({length:20}, (_,i)=>({
+    key:'pizza'+(i+1),
+    name:'Пица '+(i+1),
+    price1:4.00,
+    price2:7.00
+  })),
+  lunch: [
+    {key:'l1',name:'Основно ястие 1',price:3.5},
+    {key:'l2',name:'Основно ястие 2',price:3.5},
+    {key:'l3',name:'Основно ястие 3',price:4},
+    {key:'l4',name:'Пилешка супа / Супа топчета / Таратор',price:2},
+    {key:'l5',name:'Супа',price:1.8},
+    {key:'l6',name:'Шкембе чорба',price:2.5},
+    ...Array.from({length:20}, (_,i)=>({
+      key:'l'+(i+7),
+      name:'Ястие '+(i+7),
+      price:(2+Math.random()*3).toFixed(2)
+    }))
+  ],
+  drinks: [
+    {key:'d1',name:'Айрян 500 ml',price:1},
+    {key:'d2',name:'Айрян 330 ml',price:0.8},
+    {key:'d3',name:'Плодов Айрян 330 ml',price:1},
+    {key:'d4',name:'Кока Кола 500 ml',price:1}
+  ]
+};
+
+products.pizzas[0]={key:'pizza1',name:'Пица на парче',price1:1.90,price2:3.50};
+products.pizzas[1]={key:'pizza2',name:'Маргарита',price1:3.50,price2:6.00};
+
+function openModal(id){
+  document.getElementById(id).style.display='flex';
+  renderProducts(id);
+}
+function closeModal(){
+  document.querySelectorAll('.modal').forEach(m=>m.style.display='none');
+}
+
+function renderProducts(id){
+  const c=document.querySelector('#'+id+' .modal-content');
+  c.querySelectorAll('.product-card').forEach(p=>p.remove());
+
+  products[id].forEach(p=>{
+    const d=document.createElement('div');
+    d.className='product-card';
+
+    if(id==='pizzas'){
+      const k1=p.key+'a', k2=p.key+'b';
+      d.innerHTML=`
+        <strong>${p.name}</strong>
+
+        <div class="price">${formatPrice(p.price1)} €</div>
+        <div class="row">
+          <button onclick="addItem('${k1}','${p.name}',${p.price1},this)" class="${cart[k1]?'added-btn':''}">Добави</button>
+          <input class="qty-input" value="${cart[k1]?.qty||0}" readonly>
+        </div>
+
+        <div style="margin-top:15px;"></div> <!-- допълнително разстояние между първата и втората цена -->
+
+        <div class="price">${formatPrice(p.price2)} €</div>
+        <div class="row">
+          <button onclick="addItem('${k2}','${p.name}',${p.price2},this)" class="${cart[k2]?'added-btn':''}">Добави</button>
+          <input class="qty-input" value="${cart[k2]?.qty||0}" readonly>
+        </div>
+      `;
+    } else {
+      d.innerHTML=`
+        <strong>${p.name}</strong>
+        <div class="price">${formatPrice(p.price)} €</div>
+        <div class="row">
+          <button onclick="addItem('${p.key}','${p.name}',${p.price},this)" class="${cart[p.key]?'added-btn':''}">Добави</button>
+          <input class="qty-input" value="${cart[p.key]?.qty||0}" readonly>
+        </div>
+      `;
+    }
+    c.appendChild(d);
+  });
+}
+
+function addItem(key,name,price,btn){
+  if(cart[key]) cart[key].qty++;
+  else cart[key]={name, price, qty:1};
+  total += parseFloat(price);
+
+  btn.classList.add('added-btn');
+
+  const qtyInput = btn.parentElement.querySelector('.qty-input');
+  if(qtyInput) qtyInput.value = cart[key].qty;
+
+  renderCart();
+}
+
+function renderCart(){
+  const ul=document.getElementById('cartItems');
+  ul.innerHTML='';
+  if(!Object.keys(cart).length) {
+    ul.innerHTML='<li>Количката е празна</li>';
+  }
+  for(let k in cart){
+    const li = document.createElement('li');
+    li.textContent = `${cart[k].name} – ${cart[k].qty} x ${formatPrice(cart[k].price)} €`;
+    const removeBtn = document.createElement('button');
+    removeBtn.textContent = 'Премахни';
+    removeBtn.className = 'remove-btn';
+    removeBtn.onclick = function(){
+      total -= cart[k].price * cart[k].qty;
+      delete cart[k];
+      renderCart();
+      renderProducts('pizzas');
+    };
+    li.appendChild(removeBtn);
+    ul.appendChild(li);
+  }
+  document.getElementById('total').textContent= formatPrice(total);
+}
+
+function saveOrder(){
+  const name=document.getElementById('customerName').value.trim();
+  if(!name) { alert('Моля, въведете име'); return; }
+  if(!Object.keys(cart).length) { alert('Количката е празна'); return; }
+
+  const now = new Date();
+  const dateStr = `${now.getDate()}-${now.getMonth()+1}-${now.getFullYear()}_${now.getHours()}-${now.getMinutes()}`;
+  
+  let text = `Име: ${name}\nДата: ${now.toLocaleString()}\n\nПоръчка:\n`;
+  for(let k in cart){
+    let i = cart[k];
+    text += `- ${i.name} – ${i.qty} x ${formatPrice(i.price)} €\n`;
+  }
+  text += `\nОбщо: ${formatPrice(total)} €`;
+
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}_${dateStr}.txt`;
+  a.click();
+
+  cart={}; total=0;
+  document.getElementById('customerName').value='';
+  renderCart();
+}
+
+document.querySelectorAll('.modal').forEach(m=>{
+  m.onclick=e=>{ if(e.target===m) closeModal(); };
+});
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js');
+}
+</script>
+
+
+</body>
+</html>
